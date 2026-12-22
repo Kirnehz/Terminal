@@ -132,8 +132,10 @@
         status.textContent = `Måløv i dag · ${weatherFormat.format(min)}–${weatherFormat.format(max)} °C · Forventet nedbør ${weatherFormat.format(precipitation)} mm`;
         const source = document.createElement("a");
         source.href = "https://open-meteo.com/";
-        source.textContent = "Vejrdata fra Open-Meteo";
-        status.append("\n", source);
+        source.textContent = "ⓘ";
+        source.title = "Vejrdata fra Open-Meteo";
+        source.setAttribute("aria-label", source.title);
+        status.append(" ", source);
       } catch {
         status.textContent = "Kunne ikke hente vejrudsigten. Prøv /weather igen.";
       }
