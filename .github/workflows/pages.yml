@@ -1,0 +1,55 @@
+name: Udgiv Terminal
+
+on:
+  push:
+    branches: [main, test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: terminal-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Hent main
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          path: production
+          persist-credentials: false
+
+      - name: Hent test
+        uses: actions/checkout@v6
+        with:
+          ref: test
+          path: testing
+          persist-credentials: false
+
+      - name: Klargør begge adresser
+        run: |
+          mkdir -p site/test
+          cp production/terminal.html site/index.html
+          cp production/terminal.html site/terminal.html
+          cp testing/terminal.html site/test/index.html
+
+      - name: Konfigurer GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Pak siden
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      - name: Udgiv siden
+        id: deployment
+        uses: actions/deploy-pages@v4
