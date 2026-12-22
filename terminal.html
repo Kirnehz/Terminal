@@ -116,12 +116,17 @@
       second: "2-digit",
       hourCycle: "h23"
     });
+    const dateFormat = new Intl.DateTimeFormat("da-DK", { dateStyle: "full" });
 
     // Tilføj nye kommandoer her. run() returnerer svaret til terminalen.
     const commands = {
       "/time": {
         description: "Vis lokalt klokkeslæt",
         run: () => `Klokken er ${timeFormat.format(new Date())}`
+      },
+      "/date": {
+        description: "Vis dagens dato",
+        run: () => `I dag er det ${dateFormat.format(new Date())}`
       },
       "/help": {
         description: "Vis alle kommandoer",
