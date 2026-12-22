@@ -25,6 +25,7 @@
 
     .output p { margin: 0; }
     .output .command { color: #d7fada; }
+    .output a { color: inherit; }
 
     form {
       display: flex;
@@ -68,6 +69,8 @@
     });
     const dateFormat = new Intl.DateTimeFormat("da-DK", { dateStyle: "full" });
 
+    const weatherFormat = new Intl.NumberFormat("da-DK", { maximumFractionDigits: 1 });
+
     // Tilføj nye kommandoer her. run() returnerer svaret til terminalen.
     const commands = {
       "/time": {
@@ -77,6 +80,10 @@
       "/date": {
         description: "Vis dagens dato",
         run: () => `I dag er det ${dateFormat.format(new Date())}`
+      },
+      "/weather": {
+        description: "Vis dagens vejrudsigt for Måløv",
+        run: () => { void showWeather(); }
       },
       "/help": {
         description: "Vis alle kommandoer",
@@ -96,6 +103,40 @@
       line.textContent = text;
       output.append(line);
       input.scrollIntoView({ block: "nearest" });
+      return line;
+    }
+
+    async function showWeather() {
+      const status = printLine("Henter vejrudsigten…");
+      const url = new URL("https://api.open-meteo.com/v1/forecast");
+      url.search = new URLSearchParams({
+        latitude: "55.75528",
+        longitude: "12.32327",
+        timezone: "Europe/Copenhagen",
+        forecast_days: "1",
+        daily: "temperature_2m_min,temperature_2m_max,precipitation_sum"
+      });
+
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+        if (!response.ok) throw new Error("Open-Meteo returned an error");
+
+        const { daily } = await response.json();
+        const min = daily?.temperature_2m_min?.[0];
+        const max = daily?.temperature_2m_max?.[0];
+        const precipitation = daily?.precipitation_sum?.[0];
+        if (![min, max, precipitation].every(Number.isFinite)) {
+          throw new Error("Incomplete forecast");
+        }
+
+        status.textContent = `Måløv i dag · ${weatherFormat.format(min)}–${weatherFormat.format(max)} °C · Forventet nedbør ${weatherFormat.format(precipitation)} mm`;
+        const source = document.createElement("a");
+        source.href = "https://open-meteo.com/";
+        source.textContent = "Vejrdata fra Open-Meteo";
+        status.append("\n", source);
+      } catch {
+        status.textContent = "Kunne ikke hente vejrudsigten. Prøv /weather igen.";
+      }
     }
 
     form.addEventListener("submit", (event) => {
