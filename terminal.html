@@ -69,6 +69,7 @@
     });
     const dateFormat = new Intl.DateTimeFormat("da-DK", { dateStyle: "full" });
 
+    const stogEndpoint = ""; // HTTPS-adressen til den udgivne stog-worker.
     const weatherFormat = new Intl.NumberFormat("da-DK", { maximumFractionDigits: 1 });
 
     // Tilføj nye kommandoer her. run() returnerer svaret til terminalen.
@@ -84,6 +85,10 @@
       "/weather": {
         description: "Vis dagens vejrudsigt for Måløv",
         run: () => { void showWeather(); }
+      },
+      "/stog": {
+        description: "Vis S-togsafgange, f.eks. /stog Nørreport",
+        run: (station) => { void showDepartures(station || "Måløv"); }
       },
       "/help": {
         description: "Vis alle kommandoer",
@@ -141,6 +146,39 @@
       }
     }
 
+    async function showDepartures(station) {
+      if (!stogEndpoint) {
+        printLine("Liveadgang til Rejseplanen afventer opsætning.");
+        return;
+      }
+
+      const status = printLine("Henter S-togsafgange…");
+      const url = new URL(stogEndpoint);
+      url.searchParams.set("station", station);
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+        const data = await response.json();
+        if (!response.ok) {
+          status.textContent = data.error || "Kunne ikke hente S-togsafgange.";
+          return;
+        }
+
+        const lines = data.departures.map(({ line, direction, time, expected, cancelled }) => {
+          const update = cancelled ? " · Aflyst" : expected && expected !== time ? ` · Forventet ${expected}` : "";
+          return `${time} · ${line} mod ${direction}${update}`;
+        });
+        status.textContent = [data.station, ...lines, ...(lines.length ? [] : ["Ingen S-tog den næste time."])].join("\n");
+        const source = document.createElement("a");
+        source.href = "https://www.rejseplanen.dk/";
+        source.textContent = "ⓘ";
+        source.title = "Afgangsdata fra Rejseplanen";
+        source.setAttribute("aria-label", source.title);
+        status.append(" ", source);
+      } catch {
+        status.textContent = "Kunne ikke hente S-togsafgange. Prøv igen.";
+      }
+    }
+
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const enteredCommand = input.value.trim();
@@ -148,13 +186,19 @@
 
       input.value = "";
       printLine(`> ${enteredCommand}`, "command");
-      const commandName = enteredCommand.toLowerCase();
+      const [command, ...args] = enteredCommand.split(/\s+/);
+      const commandName = command.toLowerCase();
       if (!Object.hasOwn(commands, commandName)) {
         printLine("Ukendt kommando. Skriv /help for at se mulighederne.");
         return;
       }
 
-      const reply = commands[commandName].run();
+      if (args.length && commandName !== "/stog") {
+        printLine("Ukendt kommando. Skriv /help for at se mulighederne.");
+        return;
+      }
+
+      const reply = commands[commandName].run(args.join(" "));
       if (reply !== undefined) printLine(reply);
     });
   </script>
